@@ -2,9 +2,11 @@ services:
   opensim:
     image: ${DOCKER_IMAGE}
     ports:
-      - "80:80"
+      - "127.0.0.1:8080:80"
     volumes:
       - /opt/containers/inanna:/container:ro
+    networks:
+      - recoverysky
     deploy:
       resources:
         limits:
