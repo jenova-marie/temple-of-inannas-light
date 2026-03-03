@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.gitignore
+.forgejo
+opt
+*.log
+.env
+.env.*
+.npmrc

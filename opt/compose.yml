@@ -1,0 +1,19 @@
+services:
+  opensim:
+    image: ${DOCKER_IMAGE}
+    ports:
+      - "80:80"
+    volumes:
+      - /opt/containers/inanna:/container:ro
+    deploy:
+      resources:
+        limits:
+          cpus: ${DOCKER_CPUS_LIMIT}
+          memory: ${DOCKER_MEMORY_LIMIT}
+        reservations:
+          cpus: ${DOCKER_CPUS_RESERVATION}
+          memory: ${DOCKER_MEMORY_RESERVATION}
+
+networks:
+  recoverysky:
+    external: true

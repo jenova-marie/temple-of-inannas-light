@@ -1,0 +1,74 @@
+name: Build & Push Docker Image to AWS ECR
+on:
+  push:
+    branches-ignore:
+      - root
+  workflow_dispatch: # Allows manual triggering
+permissions:
+  id-token: write # This is required for requesting the JWT
+  contents: read
+env:
+  INSTANCE: inanna
+jobs:
+  docker-build-and-push:
+    runs-on: builder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0 # Need full history to find branch
+
+      - uses: ./.forgejo/actions/check-build-changes
+        id: changes
+        with:
+          before-ref: ${{ github.event.before }}
+          current-sha: ${{ github.sha }}
+
+      - uses: ./.forgejo/actions/detect-aws-env
+        id: aws-env
+
+      - uses: ./.forgejo/actions/build-nodejs
+        with:
+          forgejo-auth-token: ${{ secrets.FORGEJO_AUTH_TOKEN }}
+
+      - uses: ./.forgejo/actions/build-docker
+        with:
+          aws-role-arn: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ steps.aws-env.outputs.aws-region }}
+          aws-account-id: ${{ secrets.AWS_ACCOUNT_ID }}
+          image-name: ${{ github.event.repository.name }}
+          image-tag: ${{ steps.aws-env.outputs.env }}
+
+      - uses: ./.forgejo/actions/rsync-opt
+        with:
+          ssh-private-key: ${{ secrets.RSYNC_SSH_PRIVATE_KEY }}
+          rsync-host: ${{ secrets.RSYNC_HOST }}
+          rsync-user: ${{ secrets.RSYNC_USER }}
+          env: ${{ steps.aws-env.outputs.env }}
+          repo-name: ${{ github.event.repository.name }}
+
+      - name: Trigger deployment
+        uses: ./.forgejo/actions/webhook
+        with:
+          webhook_url: https://webhook.rso/webhooks
+          webhook_secret: ${{ secrets.WEBHOOK_SECRET }}
+          streams: eda
+          type: deploy
+          action: deploy_container
+          service: ${{ github.event.repository.name }}
+          zone: ${{ steps.aws-env.outputs.aws-region }}
+          environment: ${{ steps.aws-env.outputs.env }}
+          instance: ${{ env.INSTANCE }}
+
+      - name: Notify build failure
+        if: failure()
+        uses: ./.forgejo/actions/webhook
+        with:
+          webhook_url: https://webhook.rso/webhooks
+          webhook_secret: ${{ secrets.WEBHOOK_SECRET }}
+          streams: ci
+          type: build
+          action: failure
+          service: ${{ github.event.repository.name }}
+          environment: ${{ steps.aws-env.outputs.env }}
+          instance: ${{ env.INSTANCE }}
